@@ -147,7 +147,7 @@ function QuestionBubble({ msg, onEditQuestion }) {
   );
 }
 
-function MessageBubble({ msg, onContinue, onExplainMore, onEditQuestion }) {
+function MessageBubble({ msg, onContinue, onExplainMore, onEditQuestion, onLiteralAnswer }) {
   const [copied, setCopied] = useState(false);
 
   const copyText = () => {
@@ -189,6 +189,11 @@ function MessageBubble({ msg, onContinue, onExplainMore, onEditQuestion }) {
             </span>
           ) : null}
           <StatusBadge status={msg.status} />
+          {msg.isLiteral && (
+            <span className="badge badge-blue" style={{ fontSize: 10 }}>
+              Exact Term
+            </span>
+          )}
           {msg.ttft > 0 && (
             <span className="ttft-chip" style={{ fontSize: 10 }}>
               ⚡ {(msg.ttft / 1000).toFixed(2)}s
@@ -246,6 +251,17 @@ function MessageBubble({ msg, onContinue, onExplainMore, onEditQuestion }) {
                 Explain More
               </button>
             )}
+            {msg.status === 'complete' && onLiteralAnswer && !msg.isLiteral && (
+              <button
+                className="btn btn-ghost"
+                style={{ fontSize: 11, padding: '4px 8px', color: 'var(--gray-600)' }}
+                onClick={() => onLiteralAnswer(msg.id)}
+                title="Wrong term guessed? Re-answer strictly for the exact detected words."
+              >
+                <RefreshCw size={11} />
+                Exact Term?
+              </button>
+            )}
           </div>
           <button
             className="btn btn-ghost"
@@ -263,7 +279,7 @@ function MessageBubble({ msg, onContinue, onExplainMore, onEditQuestion }) {
 // ─────────────────────────────────────────────────────────────
 //  Chat History container
 // ─────────────────────────────────────────────────────────────
-export default function ChatHistory({ messages, onContinue, onExplainMore, onEditQuestion }) {
+export default function ChatHistory({ messages, onContinue, onExplainMore, onEditQuestion, onLiteralAnswer }) {
   const containerRef = useRef(null);
   const bottomRef = useRef(null);
   const [isAtBottom, setIsAtBottom] = useState(true);
@@ -390,6 +406,7 @@ export default function ChatHistory({ messages, onContinue, onExplainMore, onEdi
             onContinue={onContinue}
             onExplainMore={onExplainMore}
             onEditQuestion={onEditQuestion}
+            onLiteralAnswer={onLiteralAnswer}
           />
         ))}
         <div ref={bottomRef} />

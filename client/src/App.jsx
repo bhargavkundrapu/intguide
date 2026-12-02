@@ -240,6 +240,7 @@ export default function App() {
           status: 'streaming',
           parentId: data.parentId,
           reqId: data.reqId,
+          isLiteral: Boolean(data.isLiteral),
           ttft: 0,
           totalTime: 0,
           createdAt: Date.now()
@@ -294,6 +295,7 @@ export default function App() {
               totalTime: data.totalTime,
               source: data.source,
               matchedPdfQuestion: data.matchedPdfQuestion,
+              isLiteral: Boolean(data.isLiteral),
               createdAt: Date.now()
             }];
           }
@@ -304,7 +306,8 @@ export default function App() {
             status: 'complete',
             totalTime: data.totalTime,
             ...(data.source ? { source: data.source } : {}),
-            ...(data.matchedPdfQuestion ? { matchedPdfQuestion: data.matchedPdfQuestion } : {})
+            ...(data.matchedPdfQuestion ? { matchedPdfQuestion: data.matchedPdfQuestion } : {}),
+            ...(typeof data.isLiteral === 'boolean' ? { isLiteral: data.isLiteral } : {})
           };
           return updated;
         });
@@ -404,6 +407,14 @@ export default function App() {
     }));
   }, []);
 
+  const handleLiteralAnswer = useCallback((msgId) => {
+    if (!msgId) return;
+    wsRef.current?.send(JSON.stringify({
+      type: 'answer_literal',
+      msgId
+    }));
+  }, []);
+
   const handleTogglePause = useCallback(() => {
     const next = !isPaused;
     setIsPaused(next);
@@ -458,6 +469,7 @@ export default function App() {
         onTogglePause={handleTogglePause}
         onJoinSession={handleJoinSession}
         onEditQuestion={handleEditQuestion}
+        onLiteralAnswer={handleLiteralAnswer}
       />
     );
   }
@@ -632,6 +644,7 @@ export default function App() {
                     onContinue={handleContinue}
                     onExplainMore={handleExplainMore}
                     onEditQuestion={handleEditQuestion}
+                    onLiteralAnswer={handleLiteralAnswer}
                   />
                 </div>
               </div>

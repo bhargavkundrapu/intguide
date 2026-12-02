@@ -1143,7 +1143,8 @@ function commitQuestion(sessionId, questionText, session, words = [], rawTranscr
 // ─────────────────────────────────────────────────────────────
 //  Main streaming answer function
 // ─────────────────────────────────────────────────────────────
-async function streamAiAnswer(sessionId, question, questionMsgId, session, continueFromText = '') {
+async function streamAiAnswer(sessionId, question, questionMsgId, session, continueFromText = '', options = {}) {
+  const { literalMode = false } = options;
   const reqId = uid('req');
   const aMsgId = uid('a');
   const startTime = Date.now();
@@ -1168,7 +1169,8 @@ async function streamAiAnswer(sessionId, question, questionMsgId, session, conti
     createdAt: Date.now(),
     source: ctx.matchedPdfQa ? 'pdf' : 'generated',
     matchedPdfQuestion: ctx.matchedPdfQa ? ctx.matchedPdfQa.question : null,
-    matchedScore: ctx.matchedPdfScore || 0
+    matchedScore: ctx.matchedPdfScore || 0,
+    isLiteral: literalMode
   };
   session.messages.push(aMsg);
 
@@ -1182,16 +1184,21 @@ async function streamAiAnswer(sessionId, question, questionMsgId, session, conti
     status: 'streaming',
     source: aMsg.source,
     matchedPdfQuestion: aMsg.matchedPdfQuestion,
+    isLiteral: literalMode,
     sessionId
   });
 
   let userContent = '';
+  const literalDirective = literalMode
+    ? `\n\n[EXACT / LITERAL TERM MODE]: The candidate confirmed the exact detected question is "${question}". Do NOT reinterpret, autocorrect, or substitute a different or nearest-sounding technical term (for example, do NOT switch "use id" to "ACID"). Answer strictly and directly about the exact term(s) written in "${question}".`
+    : '';
+
   if (continueFromText) {
-    userContent = `Continue from where you stopped. Do NOT repeat what was already said.\n\nPrevious partial answer:\n${continueFromText}\n\nOriginal question: "${question}"`;
+    userContent = `Continue from where you stopped. Do NOT repeat what was already said.\n\nPrevious partial answer:\n${continueFromText}\n\nOriginal question: "${question}"${literalDirective}`;
   } else if (ctx.matchedPdfQa) {
-    userContent = `INTERVIEW QUESTION: "${question}"\n\n[KNOWLEDGE SOURCE: MATCHED FROM CANDIDATE'S UPLOADED PDF]\nMatched PDF Question: "${ctx.matchedPdfQa.question}"\nAuthoritative PDF Answer Ground Truth:\n"""\n${ctx.matchedPdfQa.answer}\n"""\n\nDIRECTIVE: Synthesize and deliver the answer based on the above PDF ground truth. Structure and format the response strictly according to the AI Guardrails prompt.`;
+    userContent = `INTERVIEW QUESTION: "${question}"\n\n[KNOWLEDGE SOURCE: MATCHED FROM CANDIDATE'S UPLOADED PDF]\nMatched PDF Question: "${ctx.matchedPdfQa.question}"\nAuthoritative PDF Answer Ground Truth:\n"""\n${ctx.matchedPdfQa.answer}\n"""\n\nDIRECTIVE: Synthesize and deliver the answer based on the above PDF ground truth. Structure and format the response strictly according to the AI Guardrails prompt.${literalDirective}`;
   } else {
-    userContent = `INTERVIEW QUESTION: "${question}"\n\n[KNOWLEDGE SOURCE: OUT OF PDF]\nDIRECTIVE: This question is not in the candidate's PDF. Generate a new, accurate technical answer based on industry best practices, completely governed by the AI Guardrails prompt.`;
+    userContent = `INTERVIEW QUESTION: "${question}"\n\n[KNOWLEDGE SOURCE: OUT OF PDF]\nDIRECTIVE: This question is not in the candidate's PDF. Generate a new, accurate technical answer based on industry best practices, completely governed by the AI Guardrails prompt.${literalDirective}`;
   }
 
   // True multi-turn conversation messages: System Prompt + Recent Conversation Exchanges + Current Question
@@ -1293,6 +1300,7 @@ async function streamAiAnswer(sessionId, question, questionMsgId, session, conti
           totalTime,
           source: aMsg.source,
           matchedPdfQuestion: aMsg.matchedPdfQuestion,
+          isLiteral: Boolean(aMsg.isLiteral),
           sessionId
         });
 
@@ -2045,6 +2053,44 @@ wss.on('connection', (ws) => {
 
           // Generate fresh answer under new request ID
           streamAiAnswer(currentSessionId, updatedText, qMsg.id, session);
+          break;
+        }
+
+        case 'answer_literal': {
+          // Re-answer using the original detected words strictly without nearest-term substitution
+          const session = sessions.get(currentSessionId);
+          if (!session || !data.msgId) break;
+
+          const aMsg = session.messages.find(m => m.id === data.msgId && m.role === 'answer');
+          if (!aMsg) break;
+          const qMsg = session.messages.find(m => m.id === aMsg.parentId && m.role === 'question');
+          if (!qMsg) break;
+
+          const literalQuestion = (qMsg.isEdited ? qMsg.text : (qMsg.rawText || qMsg.text) || '').trim();
+          if (!literalQuestion) break;
+
+          if (session.activeAbort) {
+            session.activeAbort.abort();
+            session.activeAbort = null;
+          }
+          session.activeReqId = null;
+
+          // Remove the previous answer for this question
+          session.messages = session.messages.filter(m => !(m.role === 'answer' && m.parentId === qMsg.id));
+
+          // Restore displayed question to original detected words if sanitized differently
+          if (!qMsg.isEdited && qMsg.text !== literalQuestion) {
+            qMsg.text = literalQuestion;
+            broadcastToSession(currentSessionId, {
+              type: 'question_updated',
+              msgId: qMsg.id,
+              text: literalQuestion,
+              isEdited: false,
+              sessionId: currentSessionId
+            });
+          }
+
+          streamAiAnswer(currentSessionId, literalQuestion, qMsg.id, session, '', { literalMode: true });
           break;
         }
 

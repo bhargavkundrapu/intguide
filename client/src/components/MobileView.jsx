@@ -149,7 +149,8 @@ export default function MobileView({
   onClear,
   onTogglePause,
   onJoinSession,
-  onEditQuestion
+  onEditQuestion,
+  onLiteralAnswer
 }) {
   const [manualCode, setManualCode] = useState('');
   const [isPhoneMicActive, setIsPhoneMicActive] = useState(false);
@@ -525,6 +526,7 @@ export default function MobileView({
                     </span>
                   )}
                   {msg.status === 'complete' && <span className="badge badge-green" style={{ fontSize: 10 }}>Done</span>}
+                  {msg.isLiteral && <span className="badge badge-blue" style={{ fontSize: 9, padding: '1px 5px' }}>Exact Term</span>}
                   {msg.status === 'interrupted' && <span className="badge badge-amber" style={{ fontSize: 10 }}>Interrupted</span>}
                   {msg.ttft > 0 && <span className="ttft-chip" style={{ fontSize: 9 }}>⚡ {(msg.ttft / 1000).toFixed(2)}s</span>}
                 </div>
@@ -540,6 +542,32 @@ export default function MobileView({
               {msg.text && (
                 <div style={{ fontSize: 14, color: 'var(--gray-800)', lineHeight: 1.65 }}>
                   <MarkdownRenderer text={msg.text} isStreaming={msg.status === 'streaming'} />
+                </div>
+              )}
+
+              {msg.status === 'complete' && onLiteralAnswer && !msg.isLiteral && (
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8, paddingTop: 6, borderTop: '1px solid #f1f5f9' }}>
+                  <button
+                    type="button"
+                    onClick={() => onLiteralAnswer(msg.id)}
+                    title="Wrong term guessed? Re-answer strictly for the exact detected words."
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      background: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: 6,
+                      padding: '3px 8px',
+                      fontSize: 11,
+                      fontWeight: 600,
+                      color: '#475569',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <RotateCcw size={11} />
+                    <span>Exact Term?</span>
+                  </button>
                 </div>
               )}
             </div>
