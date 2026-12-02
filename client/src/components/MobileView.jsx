@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Zap, Play, Pause, RotateCcw, Wifi, WifiOff, Sparkles, Mic, MicOff, Edit2, AlertTriangle, FileText } from 'lucide-react';
+import { Zap, Play, Pause, RotateCcw, Wifi, WifiOff, Sparkles, Mic, MicOff, Edit2, AlertTriangle, FileText, ChevronUp, ChevronDown } from 'lucide-react';
 import MarkdownRenderer from './MarkdownRenderer';
 
-function MobileQuestionCard({ msg, onEditQuestion }) {
+function MobileQuestionCard({ msg, onEditQuestion, cardRef }) {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(msg.text);
 
@@ -14,7 +14,7 @@ function MobileQuestionCard({ msg, onEditQuestion }) {
   };
 
   return (
-    <div className="mobile-chat-question">
+    <div className="mobile-chat-question" ref={cardRef}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--gray-400)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
@@ -161,6 +161,59 @@ export default function MobileView({
   const activeAnswerIdRef = useRef(null);
   const scrolledFirstContentRef = useRef(false);
   const scrolledCompleteRef = useRef(false);
+  const isJumpingRef = useRef(false);
+  const jumpTimeoutRef = useRef(null);
+
+  const questions = messages.filter(m => m.role === 'question');
+  const [activeQuestionIdx, setActiveQuestionIdx] = useState(0);
+
+  useEffect(() => {
+    setActiveQuestionIdx(questions.length > 0 ? questions.length - 1 : 0);
+  }, [questions.length]);
+
+  useEffect(() => {
+    return () => clearTimeout(jumpTimeoutRef.current);
+  }, []);
+
+  const scrollToQuestion = useCallback((idx) => {
+    const q = questions[idx];
+    const container = chatListRef.current;
+    const target = q && messageRefs.current[q.id];
+    if (!container || !target) return;
+
+    isJumpingRef.current = true;
+    clearTimeout(jumpTimeoutRef.current);
+    jumpTimeoutRef.current = setTimeout(() => {
+      isJumpingRef.current = false;
+    }, 450);
+
+    setActiveQuestionIdx(idx);
+    const containerRect = container.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const relativeOffset = targetRect.top - containerRect.top;
+    const targetScrollTop = Math.max(0, container.scrollTop + relativeOffset - 8);
+
+    container.scrollTo({
+      top: targetScrollTop,
+      behavior: 'smooth'
+    });
+  }, [questions]);
+
+  const handleChatScroll = useCallback(() => {
+    if (isJumpingRef.current || questions.length <= 1) return;
+    const container = chatListRef.current;
+    if (!container) return;
+    const containerTop = container.getBoundingClientRect().top;
+    let currentIdx = 0;
+    for (let i = 0; i < questions.length; i++) {
+      const el = messageRefs.current[questions[i].id];
+      if (!el) continue;
+      if (el.getBoundingClientRect().top - containerTop <= 60) {
+        currentIdx = i;
+      }
+    }
+    setActiveQuestionIdx(currentIdx);
+  }, [questions]);
 
   const scrollToAnswerTop = useCallback((answerId, behavior = 'smooth') => {
     const container = chatListRef.current;
@@ -292,8 +345,9 @@ export default function MobileView({
   };
 
   // Get latest question and answer for quick reference
-  const latestQuestion = [...messages].reverse().find(m => m.role === 'question');
+  const latestQuestion = questions[questions.length - 1];
   const latestAnswer = [...messages].reverse().find(m => m.role === 'answer');
+  const clampedIdx = Math.min(activeQuestionIdx, Math.max(0, questions.length - 1));
 
   return (
     <div className="mobile-shell">
@@ -392,7 +446,7 @@ export default function MobileView({
       )}
 
       {/* Chat Messages */}
-      <div className="mobile-chat-list" ref={chatListRef}>
+      <div className="mobile-chat-list" ref={chatListRef} onScroll={handleChatScroll}>
         {/* Live Speech Indicator Card */}
         {displayTranscript && (
           <div className="mobile-live-transcript-card">
@@ -433,6 +487,10 @@ export default function MobileView({
                 key={msg.id}
                 msg={msg}
                 onEditQuestion={onEditQuestion}
+                cardRef={el => {
+                  if (el) messageRefs.current[msg.id] = el;
+                  else delete messageRefs.current[msg.id];
+                }}
               />
             );
           }
@@ -488,6 +546,37 @@ export default function MobileView({
         })}
         <div className="mobile-chat-bottom-spacer" />
       </div>
+
+      {/* Floating Quick-Nav for multi-turn questions */}
+      {questions.length > 1 && (
+        <div className="mobile-q-nav" role="navigation" aria-label="Question navigation">
+          <button
+            type="button"
+            className="mobile-q-nav-btn"
+            onClick={() => scrollToQuestion(Math.max(0, clampedIdx - 1))}
+            disabled={clampedIdx <= 0}
+            title="Previous question"
+            aria-label="Previous question"
+          >
+            <ChevronUp size={13} />
+            <span>Prev</span>
+          </button>
+          <span className="mobile-q-nav-count">
+            {clampedIdx + 1}/{questions.length}
+          </span>
+          <button
+            type="button"
+            className="mobile-q-nav-btn primary"
+            onClick={() => scrollToQuestion(Math.min(questions.length - 1, clampedIdx + 1))}
+            disabled={clampedIdx >= questions.length - 1}
+            title="Next question"
+            aria-label="Next question"
+          >
+            <span>Next</span>
+            <ChevronDown size={13} />
+          </button>
+        </div>
+      )}
 
       {/* Bottom Action Bar (Fixed to bottom on mobile) */}
       <div className="mobile-bottombar">
