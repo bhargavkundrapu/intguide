@@ -165,21 +165,21 @@ export default function MobileView({
   const jumpTimeoutRef = useRef(null);
 
   const questions = messages.filter(m => m.role === 'question');
-  const responses = messages.filter(m => m.role === 'answer');
+  const answers = messages.filter(m => m.role === 'answer');
   const [activeResponseIdx, setActiveResponseIdx] = useState(0);
 
   useEffect(() => {
-    setActiveResponseIdx(responses.length > 0 ? responses.length - 1 : 0);
-  }, [responses.length]);
+    setActiveResponseIdx(answers.length > 0 ? answers.length - 1 : 0);
+  }, [answers.length]);
 
   useEffect(() => {
     return () => clearTimeout(jumpTimeoutRef.current);
   }, []);
 
   const scrollToResponse = useCallback((idx) => {
-    const r = responses[idx];
+    const targetMsg = answers[idx];
     const container = chatListRef.current;
-    const target = r && messageRefs.current[r.id];
+    const target = targetMsg && messageRefs.current[targetMsg.id];
     if (!container || !target) return;
 
     isJumpingRef.current = true;
@@ -198,23 +198,23 @@ export default function MobileView({
       top: targetScrollTop,
       behavior: 'smooth'
     });
-  }, [responses]);
+  }, [answers]);
 
   const handleChatScroll = useCallback(() => {
-    if (isJumpingRef.current || responses.length <= 1) return;
+    if (isJumpingRef.current || answers.length <= 1) return;
     const container = chatListRef.current;
     if (!container) return;
     const containerTop = container.getBoundingClientRect().top;
     let currentIdx = 0;
-    for (let i = 0; i < responses.length; i++) {
-      const el = messageRefs.current[responses[i].id];
+    for (let i = 0; i < answers.length; i++) {
+      const el = messageRefs.current[answers[i].id];
       if (!el) continue;
-      if (el.getBoundingClientRect().top - containerTop <= 80) {
+      if (el.getBoundingClientRect().top - containerTop <= 120) {
         currentIdx = i;
       }
     }
     setActiveResponseIdx(currentIdx);
-  }, [responses]);
+  }, [answers]);
 
   const scrollToAnswerTop = useCallback((answerId, behavior = 'smooth') => {
     const container = chatListRef.current;
@@ -347,8 +347,8 @@ export default function MobileView({
 
   // Get latest question and answer for quick reference
   const latestQuestion = questions[questions.length - 1];
-  const latestAnswer = responses[responses.length - 1];
-  const clampedIdx = Math.min(activeResponseIdx, Math.max(0, responses.length - 1));
+  const latestAnswer = answers[answers.length - 1];
+  const clampedIdx = Math.min(activeResponseIdx, Math.max(0, answers.length - 1));
 
   return (
     <div className="mobile-shell">
@@ -447,11 +447,7 @@ export default function MobileView({
       )}
 
       {/* Chat Messages */}
-      <div
-        className={`mobile-chat-list${responses.length > 1 ? ' has-q-nav' : ''}`}
-        ref={chatListRef}
-        onScroll={handleChatScroll}
-      >
+      <div className="mobile-chat-list" ref={chatListRef} onScroll={handleChatScroll}>
         {/* Live Speech Indicator Card */}
         {displayTranscript && (
           <div className="mobile-live-transcript-card">
@@ -552,8 +548,8 @@ export default function MobileView({
         <div className="mobile-chat-bottom-spacer" />
       </div>
 
-      {/* Floating Vertical Quick-Nav for multi-response navigation */}
-      {responses.length > 1 && (
+      {/* Floating Quick-Nav for multi-turn responses */}
+      {answers.length > 1 && (
         <div className="mobile-q-nav" role="navigation" aria-label="Response navigation">
           <button
             type="button"
@@ -563,33 +559,33 @@ export default function MobileView({
             title="Previous response"
             aria-label="Previous response"
           >
-            <ChevronUp size={14} />
+            <ChevronUp size={13} />
             <span>Prev</span>
           </button>
           <span className="mobile-q-nav-count">
-            {clampedIdx + 1}/{responses.length}
+            {clampedIdx + 1}/{answers.length}
           </span>
           <button
             type="button"
             className="mobile-q-nav-btn"
-            onClick={() => scrollToResponse(Math.min(responses.length - 1, clampedIdx + 1))}
-            disabled={clampedIdx >= responses.length - 1}
+            onClick={() => scrollToResponse(Math.min(answers.length - 1, clampedIdx + 1))}
+            disabled={clampedIdx >= answers.length - 1}
             title="Next response"
             aria-label="Next response"
           >
-            <ChevronDown size={14} />
             <span>Next</span>
+            <ChevronDown size={13} />
           </button>
           <button
             type="button"
             className="mobile-q-nav-btn primary"
-            onClick={() => scrollToResponse(responses.length - 1)}
-            disabled={clampedIdx >= responses.length - 1}
+            onClick={() => scrollToResponse(answers.length - 1)}
+            disabled={clampedIdx >= answers.length - 1}
             title="Latest response"
             aria-label="Latest response"
           >
-            <ChevronsDown size={14} />
             <span>Latest</span>
+            <ChevronsDown size={13} />
           </button>
         </div>
       )}
