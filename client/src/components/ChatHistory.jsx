@@ -194,6 +194,17 @@ function MessageBubble({ msg, onContinue, onExplainMore, onEditQuestion, onLiter
               Exact Term
             </span>
           )}
+          {msg.status === 'complete' && onLiteralAnswer && !msg.isLiteral && (
+            <button
+              className="btn btn-ghost"
+              style={{ fontSize: 10, padding: '2px 7px', height: 22, color: 'var(--gray-600)', border: '1px solid var(--gray-200)', borderRadius: 6 }}
+              onClick={() => onLiteralAnswer(msg.id)}
+              title="Wrong term guessed? Re-answer strictly for the exact detected words."
+            >
+              <RefreshCw size={10} />
+              Exact Term?
+            </button>
+          )}
           {msg.ttft > 0 && (
             <span className="ttft-chip" style={{ fontSize: 10 }}>
               ⚡ {(msg.ttft / 1000).toFixed(2)}s
@@ -249,17 +260,6 @@ function MessageBubble({ msg, onContinue, onExplainMore, onEditQuestion, onLiter
               >
                 <Zap size={11} />
                 Explain More
-              </button>
-            )}
-            {msg.status === 'complete' && onLiteralAnswer && !msg.isLiteral && (
-              <button
-                className="btn btn-ghost"
-                style={{ fontSize: 11, padding: '4px 8px', color: 'var(--gray-600)' }}
-                onClick={() => onLiteralAnswer(msg.id)}
-                title="Wrong term guessed? Re-answer strictly for the exact detected words."
-              >
-                <RefreshCw size={11} />
-                Exact Term?
               </button>
             )}
           </div>

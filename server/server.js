@@ -930,7 +930,7 @@ You MUST strictly follow all constraints, formatting rules, tone guidelines, and
 GENERAL BASELINE CONSTRAINTS:
 1. Direct, concise technical answer. No conversational filler or greetings ("Certainly", "Sure", "Great question").
 2. CRITICAL CONSTRAINT: NEVER ask clarifying questions, NEVER ask "Could you clarify...", and NEVER ask the user/interviewer for more information. Under all circumstances, provide the direct, best-practice technical answer immediately based on the most likely interview intent.
-3. If asked to code: give one short sentence of approach, one clean code block with language fence (\`\`\`${effectiveLang.toLowerCase()} or \`\`\`sql), and explanation following the AI Guardrails.
+3. MANDATORY CODE FORMAT: Whenever your response includes a code block (\`\`\`${effectiveLang.toLowerCase()} or \`\`\`sql, etc.), NEVER return code alone. Always include: (a) 1-2 short sentences of approach/explanation ABOVE the code block, (b) the clean code block, and (c) 1-2 short sentences of explanation/takeaway BELOW the code block.
 4. Language hierarchy: (a) Use explicitly requested language; (b) For follow-up code, stay in ${effectiveLang}; (c) SQL for DB queries; (d) PySpark for data pipelines; (e) ${defaultLang} for general algorithms.
 5. Do not include unnecessary boilerplate, filler classes, or unsolicited complexity sections unless specifically asked.`;
 }
@@ -1140,6 +1140,42 @@ function commitQuestion(sessionId, questionText, session, words = [], rawTranscr
   streamAiAnswer(sessionId, trimmed, qMsgId, session);
 }
 
+function ensureCodeExplanation(text) {
+  if (!text || !text.includes('```')) return text;
+
+  const firstFenceIdx = text.indexOf('```');
+  const before = text.slice(0, firstFenceIdx).trim();
+
+  const fencePositions = [];
+  let searchFrom = 0;
+  while (true) {
+    const idx = text.indexOf('```', searchFrom);
+    if (idx === -1) break;
+    fencePositions.push(idx);
+    searchFrom = idx + 3;
+  }
+
+  let result = text;
+  if (!before) {
+    const langMatch = text.slice(firstFenceIdx + 3).match(/^([a-zA-Z0-9_+-]+)/);
+    const lang = langMatch ? langMatch[1] : '';
+    const intro = lang
+      ? `Here is the ${lang} implementation for this approach:\n\n`
+      : `Here is the implementation for this approach:\n\n`;
+    result = intro + result.trimStart();
+  }
+
+  if (fencePositions.length >= 2 && fencePositions.length % 2 === 0) {
+    const lastCloseIdx = result.lastIndexOf('```');
+    const after = result.slice(lastCloseIdx + 3).trim();
+    if (!after) {
+      result = result.trimEnd() + '\n\nThis implements the core logic cleanly while handling the main inputs and edge cases.';
+    }
+  }
+
+  return result;
+}
+
 // ─────────────────────────────────────────────────────────────
 //  Main streaming answer function
 // ─────────────────────────────────────────────────────────────
@@ -1282,7 +1318,9 @@ async function streamAiAnswer(sessionId, question, questionMsgId, session, conti
       }
 
       if (!abort.signal.aborted && session.activeReqId === reqId) {
+        accumulated = ensureCodeExplanation(accumulated);
         const totalTime = Date.now() - startTime;
+        aMsg.text = accumulated;
         aMsg.status = 'complete';
         aMsg.totalTime = totalTime;
 
