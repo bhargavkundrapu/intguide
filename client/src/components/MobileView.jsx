@@ -548,89 +548,90 @@ export default function MobileView({
         <div className="mobile-chat-bottom-spacer" />
       </div>
 
-      {/* Floating Quick-Nav for multi-turn responses */}
-      {answers.length > 1 && (
-        <div className="mobile-q-nav" role="navigation" aria-label="Response navigation">
+      {/* Bottom Action Bar (Fixed to bottom on mobile) */}
+      <div className="mobile-bottombar">
+        <div className="mobile-bottombar-actions">
+          <button
+            className="mobile-action-btn primary"
+            onClick={() => onTriggerAnswer(displayTranscript || latestQuestion?.text || '')}
+            type="button"
+            title="Answer Question"
+          >
+            <Zap size={14} />
+            <span>Answer</span>
+          </button>
+
+          <button
+            className="mobile-action-btn amber"
+            onClick={onExplainMore}
+            type="button"
+            title="Explain in detail"
+          >
+            <Sparkles size={14} />
+            <span>Explain</span>
+          </button>
+
+          <button
+            className={`mobile-action-btn icon-only ${isPaused ? 'paused-active' : ''}`}
+            onClick={onTogglePause}
+            type="button"
+            title={isPaused ? 'Resume Listening' : 'Pause Listening'}
+            aria-label={isPaused ? 'Resume Listening' : 'Pause Listening'}
+          >
+            {isPaused ? <Play size={15} /> : <Pause size={15} />}
+          </button>
+
+          <button
+            className="mobile-action-btn icon-only danger"
+            onClick={onClear}
+            type="button"
+            title="Clear Conversation"
+            aria-label="Clear Conversation"
+          >
+            <RotateCcw size={15} />
+          </button>
+        </div>
+
+        <div className="mobile-bottombar-nav" role="navigation" aria-label="Response navigation">
           <button
             type="button"
-            className="mobile-q-nav-btn"
+            className="mobile-nav-btn"
             onClick={() => scrollToResponse(Math.max(0, clampedIdx - 1))}
-            disabled={clampedIdx <= 0}
+            disabled={answers.length <= 1 || clampedIdx <= 0}
             title="Previous response"
             aria-label="Previous response"
           >
-            <ChevronUp size={13} />
-            <span>Prev</span>
+            <ChevronUp size={15} />
           </button>
-          <span className="mobile-q-nav-count">
-            {clampedIdx + 1}/{answers.length}
-          </span>
+
+          {answers.length > 1 && (
+            <span className="mobile-nav-count">
+              {clampedIdx + 1}/{answers.length}
+            </span>
+          )}
+
           <button
             type="button"
-            className="mobile-q-nav-btn"
+            className="mobile-nav-btn"
             onClick={() => scrollToResponse(Math.min(answers.length - 1, clampedIdx + 1))}
-            disabled={clampedIdx >= answers.length - 1}
+            disabled={answers.length <= 1 || clampedIdx >= answers.length - 1}
             title="Next response"
             aria-label="Next response"
           >
-            <span>Next</span>
-            <ChevronDown size={13} />
+            <ChevronDown size={15} />
           </button>
+
           <button
             type="button"
-            className="mobile-q-nav-btn primary"
+            className="mobile-nav-btn latest"
             onClick={() => scrollToResponse(answers.length - 1)}
-            disabled={clampedIdx >= answers.length - 1}
+            disabled={answers.length <= 1 || clampedIdx >= answers.length - 1}
             title="Latest response"
             aria-label="Latest response"
           >
-            <span>Latest</span>
-            <ChevronsDown size={13} />
+            <ChevronsDown size={15} />
           </button>
         </div>
-      )}
-
-      {/* Bottom Action Bar (Fixed to bottom on mobile) */}
-      <div className="mobile-bottombar">
-        <button
-          className="mobile-action-btn primary"
-          onClick={() => onTriggerAnswer(displayTranscript || latestQuestion?.text || '')}
-          type="button"
-          title="Answer Question"
-        >
-          <Zap size={16} />
-          <span>Answer</span>
-        </button>
-
-        <button
-          className="mobile-action-btn amber"
-          onClick={onExplainMore}
-          type="button"
-          title="Explain in detail"
-        >
-          <Sparkles size={16} />
-          <span>Explain</span>
-        </button>
-
-        <button
-          className={`mobile-action-btn ${isPaused ? 'paused-active' : ''}`}
-          onClick={onTogglePause}
-          type="button"
-          title={isPaused ? 'Resume Listening' : 'Pause Listening'}
-        >
-          {isPaused ? <Play size={16} /> : <Pause size={16} />}
-          <span>{isPaused ? 'Resume' : 'Pause'}</span>
-        </button>
-
-        <button
-          className="mobile-action-btn danger"
-          onClick={onClear}
-          type="button"
-          title="Clear Conversation"
-        >
-          <RotateCcw size={16} />
-          <span>Clear</span>
-        </button>
       </div>
     </div>
   );
